@@ -1,1 +1,58 @@
+pub mod types;
 
+use crate::block::{Block, BlockId};
+
+pub const CHUNK_SIZE: usize = 16;
+pub const CHUNK_VOLUME: usize = CHUNK_SIZE.pow(3);
+
+#[derive(Debug, Clone)]
+pub struct Chunk {
+    blocks: [Block; CHUNK_VOLUME],
+}
+
+impl Chunk {
+    /// Creates a void chunk
+    pub fn new() -> Self {
+        Self {
+            blocks: [Block::new(BlockId::AIR); CHUNK_VOLUME],
+        }
+    }
+
+    /// Returns a block at the specified local coordinates.
+    pub fn get(&self, bx: usize, by: usize, bz: usize) -> Option<&Block> {
+        let index = Self::index(bx, by, bz)?;
+
+        self.blocks.get(index)
+    }
+
+    /// Sets a block at the specified local coordinates.
+    ///
+    /// Returns false if the coordinates are outside the chunk.
+    pub fn set(&mut self, bx: usize, by: usize, bz: usize, block: Block) -> bool {
+        let Some(index) = Self::index(bx, by, bz) else {
+            return false;
+        };
+
+        self.blocks[index] = block;
+        true
+    }
+
+    /// Returns the number of blocks in the chunk.
+    pub const fn volume() -> usize {
+        CHUNK_VOLUME
+    }
+
+    fn index(x: usize, y: usize, z: usize) -> Option<usize> {
+        if x >= CHUNK_SIZE || y >= CHUNK_SIZE || z >= CHUNK_SIZE {
+            return None;
+        }
+
+        Some(x + CHUNK_SIZE * (y + CHUNK_SIZE * z))
+    }
+}
+
+impl Default for Chunk {
+    fn default() -> Self {
+        Self::new()
+    }
+}

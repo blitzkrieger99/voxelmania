@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::block::{BlockDefinition, BlockId};
+use crate::block::{BlockDefinition, BlockId, registry};
 
 #[derive(Debug, Default)]
 pub struct BlockRegistry {
@@ -9,7 +9,13 @@ pub struct BlockRegistry {
 
 impl BlockRegistry {
     pub fn new() -> Self {
-        Self::default()
+        let mut registry = Self::default();
+
+        registry
+            .register(BlockId::AIR, BlockDefinition::new("Air"))
+            .expect("AIR registration failed");
+
+        registry
     }
 
     /// Registers a block by ID in the collection, checking for uniqueness.
