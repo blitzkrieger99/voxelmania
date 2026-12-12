@@ -71,8 +71,8 @@ impl World {
         &mut self.block_registry
     }
 
-    pub fn get_block(&self, bx: i32, by: i32, bz: i32) -> Option<&Block> {
-        let (cp, bx, by, bz) = Self::locate(bx, by, bz);
+    pub fn get_block(&self, wx: i32, wy: i32, wz: i32) -> Option<&Block> {
+        let (cp, bx, by, bz) = Self::locate(wx, wy, wz);
         self.chunk(&cp)?.get(bx, by, bz)
     }
 
@@ -81,12 +81,54 @@ impl World {
         let Some(chunk) = self.chunks.get_mut(&cp) else {
             return false;
         };
+
         chunk.set(bx, by, bz, block)
+    }
+
+    pub fn iter_chunks(&self) -> impl Iterator<Item = (&ChunkPosition, &Chunk)> {
+        self.chunks.iter()
     }
 }
 
 impl Default for World {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::block::{Block, BlockId};
+
+    #[test]
+    fn negative_coords_land_in_negative_chunk() {
+        let (cp, lx, ly, lz) = World::locate(-1, -1, -1);
+        assert_eq!(cp, ChunkPosition::new(-1, -1, -1));
+        assert_eq!((lx, ly, lz), (15, 15, 15));
+    }
+
+    #[test]
+    fn positive_edge_coords() {
+        let (cp, lx, ly, lz) = World::locate(31, 16, 47);
+        assert_eq!(cp, ChunkPosition::new(1, 1, 2));
+        assert_eq!((lx, ly, lz), (15, 0, 15));
+    }
+
+    #[test]
+    fn roundtrip_through_public_api() {
+        let mut world = World::new();
+        world.insert_chunk(ChunkPosition::new(-1, 0, 0), Chunk::new());
+        let stone = Block::new(BlockId::new(1));
+        // x = -1 должен попасть в чанк -1, локально 15 — а не в чанк 0 с локальной -1
+        assert!(world.set_block(-1, 0, 0, stone));
+        assert_eq!(world.get_block(-1, 0, 0), Some(&stone));
+    }
+
+    #[test]
+    fn set_block_without_chunk_fails() {
+        let mut world = World::new();
+        assert!(!world.set_block(0, 0, 0, Block::new(BlockId::new(1))));
+        assert!(world.get_block(0, 0, 0).is_none());
     }
 }
