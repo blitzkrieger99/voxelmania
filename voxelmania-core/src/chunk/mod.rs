@@ -8,6 +8,7 @@ pub const CHUNK_VOLUME: usize = CHUNK_SIZE.pow(3);
 #[derive(Debug, Clone)]
 pub struct Chunk {
     blocks: [Block; CHUNK_VOLUME],
+    dirty: bool,
 }
 
 impl Chunk {
@@ -15,6 +16,7 @@ impl Chunk {
     pub fn new() -> Self {
         Self {
             blocks: [Block::new(BlockId::AIR); CHUNK_VOLUME],
+            dirty: true,
         }
     }
 
@@ -34,6 +36,7 @@ impl Chunk {
         };
 
         self.blocks[index] = block;
+        self.dirty = true;
         true
     }
 
