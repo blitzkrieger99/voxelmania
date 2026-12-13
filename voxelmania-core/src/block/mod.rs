@@ -1,4 +1,5 @@
 pub mod definition;
+pub mod errors;
 pub mod registry;
 
 pub use definition::BlockDefinition;

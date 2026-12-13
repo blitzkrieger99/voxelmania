@@ -27,6 +27,11 @@ impl Chunk {
         self.blocks.get(index)
     }
 
+    /// Returns chunk dirty flag boolean value
+    pub fn dirty(&self) -> bool {
+        self.dirty
+    }
+
     /// Sets a block at the specified local coordinates.
     ///
     /// Returns false if the coordinates are outside the chunk.
