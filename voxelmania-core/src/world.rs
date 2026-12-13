@@ -15,16 +15,6 @@ pub struct World {
 }
 
 impl World {
-    fn locate(x: i32, y: i32, z: i32) -> (ChunkPosition, usize, usize, usize) {
-        (
-            ChunkPosition::new(x >> CHUNK_SHIFT, y >> CHUNK_SHIFT, z >> CHUNK_SHIFT),
-            (x & CHUNK_MASK) as usize,
-            (y & CHUNK_MASK) as usize,
-            (z & CHUNK_MASK) as usize,
-        )
-    }
-
-    /// Creates a new empty world.
     pub fn new() -> Self {
         Self {
             chunks: HashMap::new(),
@@ -32,37 +22,36 @@ impl World {
         }
     }
 
-    /// Inserts a [Chunk] at the specified [ChunkPosition].
-    ///
-    /// Returns the previous [Chunk] if one existed.
-    pub fn insert_chunk(&mut self, position: ChunkPosition, chunk: Chunk) -> Option<Chunk> {
-        self.chunks.insert(position, chunk)
+    // === CHUNKS ===
+    pub fn chunk(&self, cp: &ChunkPosition) -> Option<&Chunk> {
+        self.chunks.get(cp)
     }
 
-    /// Returns [Chunk] by [ChunkPosition]
-    pub fn chunk(&self, position: &ChunkPosition) -> Option<&Chunk> {
-        self.chunks.get(position)
+    pub fn chunk_mut(&mut self, cp: &ChunkPosition) -> Option<&mut Chunk> {
+        self.chunks.get_mut(cp)
     }
 
-    /// Returns [Chunk] with edit access
-    pub fn chunk_mut(&mut self, position: &ChunkPosition) -> Option<&mut Chunk> {
-        self.chunks.get_mut(position)
+    pub fn insert_chunk(&mut self, cp: ChunkPosition, chunk: Chunk) -> Option<Chunk> {
+        self.chunks.insert(cp, chunk)
     }
 
-    /// Returns chunks count
+    pub fn remove_chunk(&mut self, cp: &ChunkPosition) -> Option<Chunk> {
+        self.chunks.remove(cp)
+    }
+
+    pub fn contains_chunk(&self, cp: &ChunkPosition) -> bool {
+        self.chunks.contains_key(cp)
+    }
+
     pub fn chunk_count(&self) -> usize {
         self.chunks.len()
     }
 
-    /// Removes [Chunk] by [ChunkPosition]
-    pub fn remove_chunk(&mut self, position: &ChunkPosition) -> Option<Chunk> {
-        self.chunks.remove(position)
+    pub fn clear_chunk(&mut self) {
+        self.chunks.clear();
     }
 
-    pub fn contains_chunk(&self, position: &ChunkPosition) -> bool {
-        self.chunks.contains_key(position)
-    }
-
+    // === BLOCKS ===
     pub fn block_registry(&self) -> &BlockRegistry {
         &self.block_registry
     }
@@ -71,23 +60,32 @@ impl World {
         &mut self.block_registry
     }
 
+    /// Returns the block at the specified world coordinates.
     pub fn get_block(&self, wx: i32, wy: i32, wz: i32) -> Option<&Block> {
-        let (cp, bx, by, bz) = Self::locate(wx, wy, wz);
-        self.chunk(&cp)?.get(bx, by, bz)
+        let (chunk_position, bx, by, bz) = world_to_local(wx, wy, wz);
+        self.chunk(&chunk_position)?.get_block(bx, by, bz)
     }
 
-    pub fn set_block(&mut self, x: i32, y: i32, z: i32, block: Block) -> bool {
-        let (cp, bx, by, bz) = Self::locate(x, y, z);
-        let Some(chunk) = self.chunks.get_mut(&cp) else {
+    /// Sets the block at the specified world coordinates.
+    ///
+    /// Returns false only if the chunk does not exist
+    pub fn set_block(&mut self, wx: i32, wy: i32, wz: i32, block: Block) -> bool {
+        let (chunk_position, bx, by, bz) = world_to_local(wx, wy, wz);
+        let Some(chunk) = self.chunk_mut(&chunk_position) else {
             return false;
         };
 
-        chunk.set(bx, by, bz, block)
+        chunk.set_block(bx, by, bz, block)
     }
+}
 
-    pub fn iter_chunks(&self) -> impl Iterator<Item = (&ChunkPosition, &Chunk)> {
-        self.chunks.iter()
-    }
+fn world_to_local(wx: i32, wy: i32, wz: i32) -> (ChunkPosition, usize, usize, usize) {
+    (
+        ChunkPosition::new(wx >> CHUNK_SHIFT, wy >> CHUNK_SHIFT, wz >> CHUNK_SHIFT),
+        (wx & CHUNK_MASK) as usize,
+        (wy & CHUNK_MASK) as usize,
+        (wz & CHUNK_MASK) as usize,
+    )
 }
 
 impl Default for World {
@@ -99,35 +97,30 @@ impl Default for World {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::block::{Block, BlockId};
+    use crate::block::BlockId;
 
     #[test]
-    fn negative_coords_land_in_negative_chunk() {
-        let (cp, lx, ly, lz) = World::locate(-1, -1, -1);
-        assert_eq!(cp, ChunkPosition::new(-1, -1, -1));
-        assert_eq!((lx, ly, lz), (15, 15, 15));
+    fn negative_world_coordinates_use_negative_chunk_and_local_coordinates() {
+        let (chunk_position, bx, by, bz) = world_to_local(-1, -16, 31);
+
+        assert_eq!(chunk_position, ChunkPosition::new(-1, -1, 1));
+        assert_eq!((bx, by, bz), (15, 0, 15));
     }
 
     #[test]
-    fn positive_edge_coords() {
-        let (cp, lx, ly, lz) = World::locate(31, 16, 47);
-        assert_eq!(cp, ChunkPosition::new(1, 1, 2));
-        assert_eq!((lx, ly, lz), (15, 0, 15));
-    }
-
-    #[test]
-    fn roundtrip_through_public_api() {
+    fn roundtrip_block_through_world_api() {
         let mut world = World::new();
         world.insert_chunk(ChunkPosition::new(-1, 0, 0), Chunk::new());
-        let stone = Block::new(BlockId::new(1));
-        // x = -1 должен попасть в чанк -1, локально 15 — а не в чанк 0 с локальной -1
-        assert!(world.set_block(-1, 0, 0, stone));
-        assert_eq!(world.get_block(-1, 0, 0), Some(&stone));
+        let block = Block::new(BlockId::new(1));
+
+        assert!(world.set_block(-1, 0, 0, block));
+        assert_eq!(world.get_block(-1, 0, 0), Some(&block));
     }
 
     #[test]
     fn set_block_without_chunk_fails() {
         let mut world = World::new();
+
         assert!(!world.set_block(0, 0, 0, Block::new(BlockId::new(1))));
         assert!(world.get_block(0, 0, 0).is_none());
     }

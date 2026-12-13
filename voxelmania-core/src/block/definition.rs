@@ -7,7 +7,7 @@ pub struct BlockDefinition {
 
 impl BlockDefinition {
     pub fn new(name: BlockName) -> Self {
-        Self { name: name }
+        Self { name }
     }
 
     pub fn name(&self) -> &BlockName {

@@ -27,9 +27,17 @@ impl Chunk {
         self.blocks.get(index)
     }
 
+    pub fn get_block(&self, bx: usize, by: usize, bz: usize) -> Option<&Block> {
+        self.get(bx, by, bz)
+    }
+
     /// Returns chunk dirty flag boolean value
     pub fn dirty(&self) -> bool {
         self.dirty
+    }
+
+    pub fn clear_dirty(&mut self) {
+        self.dirty = false;
     }
 
     /// Sets a block at the specified local coordinates.
@@ -43,6 +51,10 @@ impl Chunk {
         self.blocks[index] = block;
         self.dirty = true;
         true
+    }
+
+    pub fn set_block(&mut self, bx: usize, by: usize, bz: usize, block: Block) -> bool {
+        self.set(bx, by, bz, block)
     }
 
     /// Returns the number of blocks in the chunk.
