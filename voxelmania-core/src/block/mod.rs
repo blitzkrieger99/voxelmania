@@ -1,6 +1,7 @@
 pub mod definition;
 pub mod errors;
 pub mod registry;
+pub mod types;
 
 pub use definition::BlockDefinition;
 pub use registry::BlockRegistry;

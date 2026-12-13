@@ -1,16 +1,16 @@
+use crate::block::types::BlockName;
+
 #[derive(Debug, Clone)]
 pub struct BlockDefinition {
-    name: String,
+    name: BlockName,
 }
 
 impl BlockDefinition {
-    /// Creates a new block definition.
-    pub fn new(name: impl Into<String>) -> Self {
-        Self { name: name.into() }
+    pub fn new(name: BlockName) -> Self {
+        Self { name: name }
     }
 
-    /// Returns the block name.
-    pub fn name(&self) -> &str {
+    pub fn name(&self) -> &BlockName {
         &self.name
     }
 }
